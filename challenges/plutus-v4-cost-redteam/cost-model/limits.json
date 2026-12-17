@@ -1,0 +1,32 @@
+{
+  "snapshot": "2026-12-17",
+  "pv11": {
+    "network": "mainnet",
+    "maxTxSize": 16384,
+    "maxTxExecutionUnits": {"steps": 10000000000, "memory": 16500000},
+    "maxBlockBodySize": 90112,
+    "maxBlockExecutionUnits": {"steps": 20000000000, "memory": 72000000},
+    "executionUnitPrices": {"priceSteps": 0.0000721, "priceMemory": 0.0577},
+    "source": "https://api.koios.rest/api/v1/cli_protocol_params"
+  },
+  "pv12": {
+    "status": "Dijkstra V4 study assumption. Carry forward PV11 transaction and Praos limits until confirmed.",
+    "maxTxSize": 16384,
+    "maxTxExecutionUnits": {"steps": 10000000000, "memory": 16500000},
+    "maxBlockBodySize": 90112,
+    "maxBlockExecutionUnits": {"steps": 20000000000, "memory": 72000000},
+    "source": "https://github.com/IntersectMBO/plutus/blob/3aa9fa516d6a741bd9cf4eb286120101e9780160/plutus-core/cost-model/data/builtinCostModelE.json"
+  },
+  "musashi": {
+    "status": "Supplied Linear Leios test scenario. Parameters vary by phase.",
+    "body": {"bytes": 90112, "steps": 20000000000, "memory": 72000000},
+    "extension": {"bytes": 12000000, "steps": 2000000000000, "memory": 7000000000},
+    "vote_seconds": 4,
+    "vcpus": 4,
+    "sources": [
+      "https://sundae.fi/musashi/learn/",
+      "https://cips.cardano.org/cip/CIP-0164",
+      "https://leios.cardano-scaling.org/docs/parameter-graduation/"
+    ]
+  }
+}

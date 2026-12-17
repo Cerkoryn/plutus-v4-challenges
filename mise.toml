@@ -1,0 +1,124 @@
+# Omarchy-friendly project-scoped toolchain for PlutusV4Optimizer.
+# Keeps all binaries, caches, C libs, and virtualenvs inside this repo or mise's
+# user-local store (zero sudo, zero ~/.config pollution).
+#
+# Quick start:
+#   mise trust && mise install
+#   mise run bootstrap          # uv .venv + official cb-v0.6.4 + local secp256k1/blst
+#   mise run doctor             # inspect host & rootless Podman CI readiness
+#   mise run test               # real cb rank + schema validator + all 26 unit tests
+#   mise run ci-build-image     # build rootless Podman ubuntu:24.04 CI mirror (GHC 9.6.7 + Valgrind)
+
+[tools]
+uv    = "latest"
+rust  = "stable"
+go    = "1.24"
+ghcup = "latest"
+
+[env]
+_.path = [
+  "{{config_root}}/.toolchain/bin",
+  "{{config_root}}/.toolchain/ghcup/.ghcup/bin",
+  "{{config_root}}/.toolchain/cabal/bin",
+  "{{config_root}}/.venv/bin",
+]
+GHCUP_INSTALL_BASE_PREFIX = "{{config_root}}/.toolchain/ghcup"
+CABAL_DIR                 = "{{config_root}}/.toolchain/cabal"
+PKG_CONFIG_PATH           = "{{config_root}}/.toolchain/local/lib/pkgconfig:{{env.PKG_CONFIG_PATH | default(value='/usr/lib/pkgconfig:/usr/share/pkgconfig')}}"
+LD_LIBRARY_PATH           = "{{config_root}}/.toolchain/local/lib:{{env.LD_LIBRARY_PATH | default(value='')}}"
+CB_PLUTUS_CACHE           = "{{config_root}}/.cache/cb-plutus-v4-value"
+UV_PROJECT_ENVIRONMENT    = "{{config_root}}/.venv"
+
+[tasks.bootstrap]
+description = "Install uv virtualenv, official cb-v0.6.4 binary, and Cardano C libs (secp256k1 + blst)"
+run = """
+uv sync --dev
+./scripts/install-cb.sh
+./scripts/install-clibs.sh
+"""
+
+[tasks.install-cb]
+description = "Download and SHA-256 verify official cb-v0.6.4 into .toolchain/bin/cb"
+run = "./scripts/install-cb.sh"
+
+[tasks.install-clibs]
+description = "Build Cardano libsecp256k1 + libblst locally into .toolchain/local (zero sudo)"
+run = "./scripts/install-clibs.sh"
+
+[tasks.install-haskell]
+description = "Install GHC 9.6.7 and Cabal 3.16 locally into .toolchain/ghcup (zero sudo)"
+run = """
+ghcup install ghc 9.6.7 --set
+ghcup install cabal 3.16.0.0 --set || ghcup install cabal recommended --set
+ghc --version && cabal --version
+"""
+
+[tasks.doctor]
+description = "Check host tools, Cardano C libs, cb CLI, and rootless Podman CI status"
+run = "./scripts/doctor.sh"
+
+[tasks.test]
+description = "Run real cb rank, strict schema validation, and all offline unit tests"
+run = """
+uv run python scripts/validate_cb_schemas.py
+if command -v cb >/dev/null 2>&1; then
+  cb rank --dir candidates
+fi
+uv run python -m unittest discover -s challenges/plutus-v4-value-builtins/tests -v
+uv run python -m unittest discover -s challenges/plutus-v4-cost-redteam/tests -v
+"""
+
+[tasks.lint]
+description = "Lint Python scripts and syntax-check all shell scripts"
+run = """
+uv run ruff check scripts challenges
+for s in scripts/*.sh \
+         challenges/plutus-v4-value-builtins/{setup.sh,build.sh,verifier/run,bench/run} \
+         challenges/plutus-v4-cost-redteam/{setup.sh,verifier/run,bench/run}; do
+  bash -n "$s"
+done
+echo "All shell scripts syntax-clean."
+"""
+
+[tasks.preflight-redteam]
+description = "Run real native cb 0.6.4 preflight for plutus-v4-cost-redteam on this host"
+run = "cb preflight plutus-v4-cost-redteam"
+
+[tasks.preflight-value]
+description = "Run real native cb 0.6.4 preflight for plutus-v4-value-builtins on this host"
+run = "cb preflight plutus-v4-value-builtins"
+
+[tasks.bench-redteam-3node]
+description = "Run native 3-node benchmark (Haskell uplc + Amaru uplc-turbo + Dingo plutigo) on baseline"
+run = "cd challenges/plutus-v4-cost-redteam && CB_SECONDARY=1 ./setup.sh && CB_SECONDARY=1 ./bench/run baseline/program.flat.hex"
+
+[tasks.ci-build-image]
+description = "Build rootless Podman ubuntu:24.04 CI mirror (GHC 9.6.7 + Valgrind + Cardano libs + cb + Rust + Go)"
+run = "podman build -f Containerfile.ci -t plutus-v4-ci:ubuntu-24.04 ."
+
+[tasks.ci-shell]
+description = "Open an interactive shell inside the rootless Podman ubuntu:24.04 CI mirror"
+run = "./scripts/ci-run.sh bash"
+
+[tasks.spike-value]
+description = "Run native GHC 9.6.7 + Valgrind spike for plutus-v4-value-builtins inside Podman ubuntu:24.04"
+run = """
+./scripts/ci-run.sh bash -lc '
+  cd challenges/plutus-v4-value-builtins
+  ./setup.sh
+  ./build.sh
+  CB_SEED=42 ./verifier/run
+  CB_SEED=42 ./bench/run
+'
+"""
+
+[tasks.spike-redteam]
+description = "Run native GHC 9.6.7 + Valgrind spike for plutus-v4-cost-redteam inside Podman ubuntu:24.04"
+run = """
+./scripts/ci-run.sh bash -lc '
+  cd challenges/plutus-v4-cost-redteam
+  ./setup.sh
+  ./verifier/run baseline/program.flat.hex
+  ./bench/run baseline/program.flat.hex
+'
+"""

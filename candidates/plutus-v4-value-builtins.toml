@@ -1,0 +1,78 @@
+# Measured 2026-12-17 on local x86_64 Linux (AMD Ryzen 7 5800X 16 vCPU, GHC 9.6.7, Cabal 3.16, Valgrind 3.25.1).
+# Pinned to IntersectMBO/plutus @ 3aa9fa516d6a741bd9cf4eb286120101e9780160.
+# Full native `cb 0.6.4 preflight plutus-v4-value-builtins` passed (blocked = false, ready).
+[candidate]
+slug = "plutus-v4-value-builtins"
+title = "Plutus V4: faster BuiltinValue & Batch 7 builtins (plutus-core, Haskell)"
+description = "Reduce Callgrind CPU instructions of PlutusCore.Value and PlutusCore.Arrays (insertCoin, unionValue, unValueData, scaleValue, keepPolicies, dropPolicies, policies, assetCount, multiIndexArray) without weakening any invariant or breaking cost-model semantics."
+family = "perf"
+direction = "maximise"
+category = "haskell"
+url = "https://github.com/IntersectMBO/plutus"
+editable = ["plutus-core/src/PlutusCore/Value.hs", "plutus-core/src/PlutusCore/Arrays.hs"]
+min_improvement_bips = 100
+max_bytes = 262144
+
+[gates.verifiable]
+pass = true
+evidence = "Four-part oracle vs pinned .bin/reference in challenges/plutus-v4-value-builtins/verifier/judge.py: exact output digest (incl. Flat/CBOR/hash), all 5 Value bookkeeping invariants, adversarial/boundary reject parity (229 verification ops; 182 scoring ops), and GHC HeapWalk thunk check; verified natively by cb 0.6.4 preflight (off-by-one, partial, constant, and lazy-thunk all rejected)"
+
+[gates.scalar_objective]
+pass = true
+evidence = "speedup = ref_ir / cand_ir via Callgrind Ir (reps=20 minus reps=0 with RTS -V0, performMajorGC before timing, WHNF + all 5 O(1) Value accessors demanded on every timed mutation) over CB_SEED-salted workloads covering all 12 Value/Array builtins + accessors, guarded by 4 mirrored BCCB/CBBC wall-time blocks; measured A/A band [1.000033, 0.999897, 0.999976] (max |A/A - 1| = 0.0001 vs 0.01 threshold) in cb 0.6.4 preflight"
+
+[gates.bounded]
+pass = true
+evidence = "Measured natively on x86_64 Linux (GHC 9.6.7): warm setup 2.2 min, incremental build 1s, verify 1.3s, score 16.3s (verify+score 0.3 min, peak RSS 0.33 GB); total cabal store + cache 2.5 GB"
+
+[gates.baseline]
+pass = true
+evidence = "IntersectMBO/plutus @ 3aa9fa516d6a741bd9cf4eb286120101e9780160 (2026-12-17, Apache-2.0); exact Value.hs and Arrays.hs vendored in baseline/ and verified natively by cb 0.6.4 preflight (speedup = 1.000047, guard = pass)"
+
+[scores.expert_scarcity]
+value = 4
+evidence = "GHC Core inspection, strict container fusion (containers Data.Map.Strict / IntMap), unboxed accumulator design, and invariant-preserving data-structure refactoring in Haskell are scarce skills where agents typically need deep guidance (estimate)"
+
+[scores.headroom]
+value = 4
+evidence = "Comparing live PV11 mainnet parameters vs. IntersectMBO/plutus builtinCostModelE.json, adding the 5th cached field negativesByPolicy raised insertCoin CPU slope +64%, scaleValue +38%, unValueData +34% (+1300% mem intercept), and unionValue +33%/+25%. An algorithmic trial patch without changing Value's representation already achieved 1.173x Callgrind Ir (1.70x unValueData) / 1.103x native wall; representation redesigns (e.g. CIP-0168 separate lovelace) leave substantially more headroom."
+
+[scores.eval_cost]
+value = 4
+evidence = "Only one Haskell package (plutus-core, with -with-inline-r -with-cert) needs rebuilding on candidate changes, and editing Value.hs/Arrays.hs only recompiles their direct dependents in plutus-core + harness (~2-4 min cached, ~18-22 min cold; estimate)"
+
+[scores.noise]
+value = 5
+evidence = "Callgrind Ir with GHC RTS -V0 has 0 spread across repeats (proven in ledger-cbor spike run 42299924090); paired BCCB/CBBC wall-time guard checks rel-MAD <= 0.08 with retry only on unstable dispersion"
+
+[scores.gaming_resistance]
+value = 4
+evidence = "CB_SEED-salted workloads generated post-build, strict haskellpolicy.rs allowlist (no FFI, TH, IO, new unsafe*), build sandbox, explicit bookkeeping checks on all 5 Value invariants, non-canonical unValueData reject parity, and GHC HeapWalk against lazy-thunk/NFData cheating"
+
+[scores.fidelity]
+value = 5
+evidence = "Directly benchmarks the exact PlutusCore.Value and PlutusCore.Arrays functions called by the CEK machine (PlutusCore.Default.Builtins) and priced by budgeting-bench (models.R -> proposed builtinCostModelE.json defaults for Variant E/G; live PV11 mainnet currently deploys 332/332/350 params), including dedicated nonnegative CIP-0168 lovelace UTxOs and GHC.Compact scattered-list multiIndexArray inputs"
+
+[scores.value]
+value = 4
+evidence = "Every PV11/PV12/Plutus V4 Cardano smart contract using BuiltinValue (DEXs, lending, treasury, minting policies) pays the refitted costs of insertCoin, unionValue, unValueData, scaleValue, and Batch 7 builtins; upstreamable directly to IntersectMBO/plutus"
+
+[scores.decomposability]
+value = 5
+evidence = "Each builtin (unionValue single-pass merge, insertCoin fast path, unValueData builder, scaleValue strict worker, keepPolicies/dropPolicies fusion, multiIndexArray strict loop, or internal Value representation redesign) can be improved and verified independently"
+
+[scores.prior_art]
+value = 4
+evidence = "IntersectMBO/plutus PRs #7926, #7954, #8052, builtinCostModelE.json, CIP-0153/0156/0168, and ledger-cbor's Callgrind/HeapWalk/haskellpolicy architecture provide clear prior art and optimization targets"
+
+[laptop]
+evidence = "x86 Linux measured 2026-12-17 via cb 0.6.4 preflight (Ryzen 7 5800X, GHC 9.6.7, Valgrind 3.25.1): produce=yes (1s incremental build), verify=yes (1.3s), score=yes (16.3s). Apple Silicon: GHC builds natively for produce/verify, Valgrind is Linux-only so score=no (estimate)"
+apple = { produce = "yes-slow", verify = "yes-slow", score = "no" }
+x86 = { produce = "yes", verify = "yes", score = "yes" }
+
+[peaks]
+minutes = 11.9
+ram_gb = 0.33
+disk_gb = 2.5
+gpu = false
+evidence = "Measured 2026-12-17 via native cb 0.6.4 preflight on x86_64 Linux (Ryzen 7 5800X, GHC 9.6.7): full preflight 11.9 min, verify+score 0.3 min (17.6s), peak verify+score RSS 0.33 GB, cabal store 2.0 GB + plutus cache 0.54 GB"

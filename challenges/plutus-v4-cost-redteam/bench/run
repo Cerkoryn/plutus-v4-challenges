@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+mode=score
+fail() {
+    local status=$1 extra=''
+    if (( status == 2 )); then extra=',"infra":true'; fi
+    printf '{"error":"%s"%s}\n' "$2" "$extra"
+    exit "$status"
+}
+# Resolve any relative positional path argument against the caller's cwd BEFORE cd.
+orig_pwd="$PWD"
+args=()
+for arg in "$@"; do
+    if [[ "$arg" != -* && "$arg" != /* && -e "$orig_pwd/$arg" ]]; then
+        args+=("$orig_pwd/$arg")
+    else
+        args+=("$arg")
+    fi
+done
+CDPATH='' cd -- "$(dirname -- "$0")/.." || fail 2 'cannot enter challenge'
+command -v python3 >/dev/null || fail 2 'install Python 3.11+'
+out=$(mktemp) || fail 2 'cannot create output file'
+trap 'rm -f -- "$out"' EXIT
+pid=''
+stop_judge() {
+    if [[ -n $pid ]]; then
+        kill -TERM "$pid" 2>/dev/null || true
+        wait "$pid" 2>/dev/null || true
+    fi
+    exit 143
+}
+trap stop_judge TERM INT HUP
+python3 -I -B verifier/judge.py "$mode" "${args[@]}" >"$out" &
+pid=$!
+status=0
+wait "$pid" || status=$?
+pid=''
+if (( status >= 128 )); then fail 1 'judge-died'; fi
+if (( status > 2 )) || [[ ! -s $out ]]; then fail 2 'missing judge verdict'; fi
+cat -- "$out" || fail 2 'cannot read judge output'
+exit "$status"

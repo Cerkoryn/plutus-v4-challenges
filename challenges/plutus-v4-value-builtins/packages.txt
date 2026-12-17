@@ -1,0 +1,3 @@
+# <cabal-package-name> <upstream-package-dir> <hs-source-dir-relative-to-package>
+# Pinned to IntersectMBO/plutus @ 3aa9fa516d6a741bd9cf4eb286120101e9780160
+plutus-core plutus-core plutus-core/src

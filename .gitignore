@@ -1,0 +1,19 @@
+# Project-local toolchains, caches, and build outputs
+.venv/
+.toolchain/
+.cache/
+.pytest_cache/
+.ruff_cache/
+target/
+**/.bin/
+**/__pycache__/
+*.pyc
+*.cg
+*.callgrind
+dist-newstyle/
+
+# Local private reference notes and scratch trials (kept on disk, never committed)
+ParamCmtee17DecNotesByGemini.md
+PlutusV4CostModelSummary.md
+Proposals/
+trials/

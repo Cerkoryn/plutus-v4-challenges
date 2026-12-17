@@ -1,0 +1,66 @@
+# Exact ubuntu-24.04 CI mirror for improve.blue / auto-research-challenge-builder (`cb`)
+# Runs rootless via Podman on Omarchy with zero sudo and byte-for-byte OS parity with
+# challenge.toml `runner = "ubuntu-24.04"` (GHC 9.6.7, Cabal, Valgrind Callgrind,
+# Cardano C libs, official cb-v0.6.4, Rust, Go, Python 3).
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    GHCUP_INSTALL_BASE_PREFIX=/opt/ghcup \
+    RUSTUP_HOME=/opt/rustup \
+    CARGO_HOME=/opt/cargo \
+    GOPATH=/opt/go \
+    PATH="/opt/local/bin:/opt/ghcup/.ghcup/bin:/opt/cargo/bin:/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+    PKG_CONFIG_PATH="/usr/local/lib/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig" \
+    LD_LIBRARY_PATH="/usr/local/lib"
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      autoconf automake build-essential ca-certificates curl git \
+      libffi-dev libgmp-dev liblmdb-dev libncurses-dev libnuma-dev \
+      libsodium-dev libtool pkg-config python3 python3-venv rsync \
+      valgrind xz-utils zlib1g-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Cardano-required libsecp256k1 (with Schnorr) + libblst >= 0.3.14
+RUN set -eux; \
+    git clone --depth 1 --branch v0.6.0 https://github.com/bitcoin-core/secp256k1.git /tmp/secp256k1; \
+    cd /tmp/secp256k1 && ./autogen.sh && \
+      ./configure --prefix=/usr/local --enable-module-schnorrsig --enable-experimental --disable-tests --disable-benchmark && \
+      make -j"$(nproc)" && make install; \
+    git clone --depth 1 --branch v0.3.14 https://github.com/supranational/blst.git /tmp/blst; \
+    cd /tmp/blst && ./build.sh -shared && \
+      cp libblst.a libblst.so /usr/local/lib/ && \
+      cp bindings/blst.h bindings/blst_aux.h /usr/local/include/ && \
+      mkdir -p /usr/local/lib/pkgconfig && \
+      printf 'prefix=/usr/local\nexec_prefix=${prefix}\nlibdir=${exec_prefix}/lib\nincludedir=${prefix}/include\n\nName: libblst\nDescription: BLS12-381 library\nVersion: 0.3.14\nCflags: -I${includedir}\nLibs: -L${libdir} -lblst\n' > /usr/local/lib/pkgconfig/libblst.pc; \
+    ldconfig; \
+    rm -rf /tmp/secp256k1 /tmp/blst; \
+    pkg-config --modversion libsodium libsecp256k1 libblst
+
+# GHC 9.6.7 + Cabal via ghcup
+RUN set -eux; \
+    mkdir -p /opt/ghcup/.ghcup/bin; \
+    curl -fSL https://downloads.haskell.org/~ghcup/x86_64-linux-ghcup -o /opt/ghcup/.ghcup/bin/ghcup; \
+    chmod 755 /opt/ghcup/.ghcup/bin/ghcup; \
+    ghcup --no-verbose install ghc 9.6.7 --set; \
+    ghcup --no-verbose install cabal 3.16.0.0 --set || ghcup --no-verbose install cabal recommended --set; \
+    ghc --version && cabal --version
+
+# Official pinned cb-v0.6.4 binary
+RUN set -eux; \
+    mkdir -p /opt/local/bin; \
+    curl -fSL https://github.com/Ryun1/auto-research-challenge-builder/releases/download/cb-v0.6.4/cb-x86_64-unknown-linux-gnu -o /opt/local/bin/cb; \
+    echo "6a902a399f7ff39561c65b247456f8cd40416af5cc83dd943f95f3b5b8cfe009  /opt/local/bin/cb" | sha256sum -c -; \
+    chmod 755 /opt/local/bin/cb; \
+    cb --version
+
+# Rust (Amaru uplc-turbo) & Go (Dingo plutigo) for optional CB_SECONDARY=1 multi-node diagnostics
+RUN set -eux; \
+    curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable; \
+    curl -fSL https://go.dev/dl/go1.24.2.linux-amd64.tar.gz -o /tmp/go.tgz; \
+    tar -C /usr/local -xzf /tmp/go.tgz; \
+    rm -f /tmp/go.tgz; \
+    rustc --version && cargo --version && go version
+
+WORKDIR /workspace

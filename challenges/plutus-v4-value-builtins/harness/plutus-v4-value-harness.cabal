@@ -1,0 +1,28 @@
+cabal-version: 3.0
+name:          plutus-v4-value-harness
+version:       0.1.0.0
+license:       Apache-2.0
+build-type:    Simple
+synopsis:      Judge harness for plutus-v4-value-builtins (PlutusCore.Value & PlutusCore.Arrays)
+
+executable plutus-v4-value-harness
+  main-is:          Main.hs
+  other-modules:
+    HeapWalk
+    Workload
+  hs-source-dirs:   src
+  default-language: Haskell2010
+  ghc-options:
+    -O2 -Wall -rtsopts -with-rtsopts=-V0
+  build-depends:
+    , base              >=4.16 && <5
+    , bytestring
+    , containers
+    , deepseq
+    , ghc-compact
+    , ghc-heap
+    , hashable
+    , plutus-core
+    , plutus-core:flat
+    , serialise
+    , vector

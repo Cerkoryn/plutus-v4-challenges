@@ -1,0 +1,9 @@
+Challenge: plutus-v4-cost-redteam
+Summary: reject UPLC 1.0.0 version header
+
+diff --git a/program.flat.hex b/program.flat.hex
+--- a/program.flat.hex
++++ b/program.flat.hex
+@@ -1 +1 @@
+-0101003323001001225333573466e1c005200014984cc008008cdc0800a40049058369
++0100004981

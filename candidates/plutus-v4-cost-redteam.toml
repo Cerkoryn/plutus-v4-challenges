@@ -1,0 +1,78 @@
+# Measured 2026-12-17 on local x86_64 Linux (AMD Ryzen 7 5800X 16 vCPU, GHC 9.6.7, Cabal 3.16, Valgrind 3.25.1).
+# Pinned to IntersectMBO/plutus @ 3aa9fa516d6a741bd9cf4eb286120101e9780160 (+ Amaru 39c82af9 & Dingo 96f8c5a0).
+# Full native `cb 0.6.4 preflight plutus-v4-cost-redteam` passed 12/12 checks (blocked = false, ready).
+[candidate]
+slug = "plutus-v4-cost-redteam"
+title = "Plutus V4 cost model red-team: worst-case legal UPLC CPU work"
+description = "Find valid UPLC 1.1.0 Flat scripts within maxTxSize and maxTxExecutionUnits that maximize net Haskell Callgrind Ir under the proposed 369-parameter PV12/V4 cost model, with Leios EB and Amaru/Dingo secondary diagnostics."
+family = "resource"
+direction = "maximise"
+category = "uplc"
+url = "https://github.com/IntersectMBO/plutus/tree/3aa9fa516d6a741bd9cf4eb286120101e9780160"
+editable = ["program.flat.hex", "src/"]
+min_improvement_bips = 200
+max_bytes = 131072
+
+[gates.verifiable]
+pass = true
+evidence = "Deterministic verifier in challenges/plutus-v4-cost-redteam/verifier/judge.py: SHA-256 pinned cost models, <= 16,384 B UPLC 1.1.0 Flat framing, and pinned Haskell uplc evaluate --restricting 10B:16.5M returning (con unit ()); verified natively by cb 0.6.4 preflight (0.1s verify; off-by-one, partial, constant, and over-budget Omega patches all rejected)"
+
+[gates.scalar_objective]
+pass = true
+evidence = "Maximise net single-pass Haskell Callgrind Ir (cand_ir - trivial_unit_startup_ir) with +RTS -V0 -RTS inside fixed maxTxExecutionUnits; cb 0.6.4 preflight confirmed determinism=pass (haskell_ir = 42,886,859 in 2.7s)"
+
+[gates.bounded]
+pass = true
+evidence = "Measured natively on x86_64 Linux (GHC 9.6.7): cold setup 6.0 min, verify 0.1s, score 2.7s (verify+score 0.05 min, peak RSS 0.11 GB); optional Amaru+Dingo secondary build 28s"
+
+[gates.baseline]
+pass = true
+evidence = "35-byte bit-exact UPLC 1.1.0 7,000-iteration countdown loop (baseline/program.flat.hex) verified natively on pinned Haskell uplc at exact 4,183,626,482 ExCPU (41.8%) and 16,130,402 ExMemory (97.8%); native 3-node bench: Haskell 6.08 ms, Dingo 6.70 ms, Amaru 14.71 ms (2.42x)"
+
+[scores.expert_scarcity]
+value = 4
+evidence = "Crafting worst-case UPLC 1.1.0 Flat programs targeting GHC/plutus-core builtin internals (Value nested maps, Batch 7 policy filters, multiIndexArray, Case/Constr, bigints) requires rare Plutus + compiler/runtime expertise (estimate)"
+
+[scores.headroom]
+value = 5
+evidence = "Baseline saturates ExMemory at only 41.8% ExCPU, leaving immediate ~2.4x CPU-budget headroom before even exploiting builtin underpricing; PV12 adds 19 new Batch 7 parameters and re-prices 4 Value builtins (plus 3.13x Dingo cross-node gap in SAIB 2026-05-09)"
+
+[scores.eval_cost]
+value = 4
+evidence = "Submissions are data-only (no candidate build step!). After one-time cached uplc build (~20-25 min cold, 0 min cached), verifying + scoring one submission takes ~5-15 s (estimate)"
+
+[scores.noise]
+value = 5
+evidence = "Single-pass Callgrind Ir with GHC +RTS -V0 -RTS is deterministic (0 spread proven in ledger-cbor spike run 42299924090); native wall time is diagnostic only"
+
+[scores.gaming_resistance]
+value = 4
+evidence = "Data-only submissions (no host code execution), budget-saturating baseline eliminates padding, net Ir without ExCPU denominator eliminates startup-ratio gaming, and strict 30 s process-group timeouts block non-termination"
+
+[scores.fidelity]
+value = 4
+evidence = "Uses exact pinned IntersectMBO/plutus standalone uplc evaluate --if flat -S G (UnrestrictedProgram; Plutus V4's sole ledger variant), exact proposed 369-param cost-model defaults (builtinCostModelE.json + cekMachineCostsE.json, byte-identical to master; live PV11 mainnet currently has 332/332/350 params), per-builtin tallying diagnostics, and PV11-carried-forward study limits for maxTxExecutionUnits and maxTxSize; omits ledger SerialisedScript.deserialiseScript admission (checked during triage), CBOR tx framing, and full Leios network diffusion"
+
+[scores.value]
+value = 5
+evidence = "Directly de-risks the Dijkstra (PV12) hard fork and 100x Linear Leios Endorser Block budgets (2,000B steps in ~4 s L_vote) by discovering underpriced V4 builtins and Haskell/Amaru/Dingo DoS divergences before mainnet enactment"
+
+[scores.decomposability]
+value = 4
+evidence = "Agents can probe individual builtin families (Value mutators, Batch 7 filters, multiIndexArray, bitwise/crypto, Case/Constr, Flat decoding) independently and compose the worst sub-kernels"
+
+[scores.prior_art]
+value = 4
+evidence = "Builds directly on IntersectMBO/plutus builtinCostModelE.json, budgeting-bench & PR #8052, CIP-0153/0156/0164/0168, SAIB-Inc/cardano-plutus-vm-benchmark, and improve.blue's patch-mode UPLC challenges"
+
+[laptop]
+evidence = "x86 Linux measured 2026-12-17 via native cb 0.6.4 preflight (Ryzen 7 5800X, GHC 9.6.7, Valgrind 3.25.1): produce=yes, verify=yes (0.1s), score=yes (2.7s). Apple Silicon: Flat edits/verify work locally, Callgrind requires Linux (estimate)"
+apple = { produce = "yes", verify = "yes-slow", score = "no" }
+x86 = { produce = "yes", verify = "yes", score = "yes" }
+
+[peaks]
+minutes = 6.0
+ram_gb = 0.11
+disk_gb = 2.1
+gpu = false
+evidence = "Measured 2026-12-17 via native cb 0.6.4 preflight on x86_64 Linux (Ryzen 7 5800X, GHC 9.6.7): one-time setup 6.0 min, verify+score 0.05 min (2.8s), peak verify+score RSS 0.11 GB, cabal store 2.0 GB + cached binaries 0.09 GB"

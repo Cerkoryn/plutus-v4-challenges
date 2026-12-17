@@ -1,0 +1,71 @@
+# Faster Plutus V4 BuiltinValue & Batch 7 builtins (IntersectMBO/plutus @ 3aa9fa516d6a741bd9cf4eb286120101e9780160).
+[challenge]
+slug      = "plutus-v4-value-builtins"
+family    = "perf"
+direction = "maximise"
+status    = "draft"          # draft | open | closed
+runner    = "ubuntu-24.04"   # pinned image
+
+[paths]
+editable  = ["candidate/"]   # plutus-core/src/PlutusCore/{Value,Arrays}.hs (same file set as baseline/)
+max_bytes = 262144           # baseline is 31,277 bytes (2 files)
+
+[commands]
+setup  = "./setup.sh"
+build  = "./build.sh"        # the only step that treats submission bytes as code
+verify = "./verifier/run"    # exit 0 + JSON {ok, detail}
+score  = "./bench/run"       # JSON {metrics: {...}}
+
+[objective]
+expr                 = "speedup"
+min_improvement_bips = 100   # 1% fewer Callgrind instructions, guarded by paired wall time
+
+[perf]
+blocks         = 4           # mirrored BCCB/CBBC native timing blocks
+max_dispersion = 0.08        # rel-MAD and cross-block cap; wall_speedup floor = 0.92
+
+[haskell]
+# cb gate: allowlist of pragmas, extensions, imports and unsafe* counts vs baseline/
+src = ["plutus-core/src"]
+
+[build_sandbox]
+writable = [
+  "~/.cache/cb-plutus-v4-value",
+  "~/.cabal",
+  "~/.cache/cabal",
+  "~/.local/state/cabal",
+]
+outputs = [".bin/candidate"]
+
+[inputs]
+salted = true                # CB_SEED drawn by harness after build
+
+[[targets]]
+id         = "pv11-regression-recovery"
+label      = "Mean PV11->PV12 regressed CPU ratio (~1.39x)"
+source     = "Live mainnet PV11 protocol parameters vs. IntersectMBO/plutus builtinCostModelE.json (Variant G)"
+year       = 2026
+status     = "composite"
+comparable = "different"
+value      = 1.39
+note       = "Arithmetic mean (1.387x) of the five regressed CPU coefficient ratios (insertCoin 1.64x, scaleValue 1.38x, unValueData 1.34x, unionValue c10 1.33x and c01 1.25x). Contextual only: our score mixes all 12 Value/Array builtins plus accessors."
+
+[[targets]]
+id         = "insertcoin-pv11-slope"
+label      = "Pre-PR#7926 insertCoin CPU slope (1.64x)"
+source     = "IntersectMBO/plutus builtinCostModelE.json vs. mainnet PV11: insertCoin cpu slope 30257 / 18413"
+year       = 2026
+status     = "derived"
+comparable = "different"
+value      = 1.64
+note       = "Single-builtin slope ratio from upstream budgeting-bench models.R; our workload mixes all 12 Value and Batch 7 builtins."
+
+[[targets]]
+id         = "unionvalue-pv11-c10"
+label      = "Pre-PR#7926 unionValue CPU c10 (1.33x)"
+source     = "IntersectMBO/plutus builtinCostModelE.json & PR #8052 vs. mainnet PV11: unionValue cpu c10 228052 / 172116"
+year       = 2026
+status     = "derived"
+comparable = "different"
+value      = 1.33
+note       = "Single-builtin c10 ratio; baseline unionValue currently recomputes all caches via multi-pass pack' after merging."

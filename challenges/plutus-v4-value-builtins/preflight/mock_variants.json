@@ -1,0 +1,6 @@
+{
+  "off-by-one": "wrong_neg_count",
+  "partial": "accept_noncanonical",
+  "constant": "constant",
+  "lazy-thunk": "lazy_thunk"
+}

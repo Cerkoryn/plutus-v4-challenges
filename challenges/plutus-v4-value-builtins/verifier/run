@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Judge verify entrypoint: emits JSON {"ok": bool, "detail": str}
+# Exit codes: 0 = pass, 1 = rejected, 2 = infrastructure error.
+set -euo pipefail
+trap 'printf "{\"ok\":false,\"detail\":\"interrupted by signal\"}\n"; exit 2' INT TERM
+cd "$(dirname "$0")/.."
+exec python3 verifier/judge.py verify

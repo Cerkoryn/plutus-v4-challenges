@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Judge score entrypoint: emits JSON {"metrics": {...}}
+# Exit codes: 0 = scored, 1 = rejected, 2 = infrastructure error.
+set -euo pipefail
+trap 'printf "{\"error\":\"interrupted by signal\"}\n"; exit 2' INT TERM
+cd "$(dirname "$0")/.."
+exec python3 verifier/judge.py score

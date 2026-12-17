@@ -1,0 +1,58 @@
+[challenge]
+slug      = "plutus-v4-cost-redteam"
+family    = "resource"
+direction = "maximise"
+status    = "draft"
+runner    = "ubuntu-24.04"
+
+[submissions]
+mode            = "patch"
+base            = "baseline"
+editable        = ["program.flat.hex", "src/"]
+max_patch_bytes = 65536
+max_tree_bytes  = 131072
+
+[commands]
+setup  = "./setup.sh"
+verify = "./verifier/run"
+score  = "./bench/run"
+
+[objective]
+expr                 = "haskell_ir"
+min_improvement_bips = 200   # 2% more net Callgrind Ir inside maxTxExecutionUnits (10B CPU, 16.5M Mem)
+
+# Deterministic adversarial input construction: an attacker on mainnet picks arbitrary
+# static UPLC scripts within maxTxSize & maxTxExecutionUnits, so no secret salt applies.
+# Native wall-time diagnostics run paired 4-block BCCB/CBBC checks internally in judge.py.
+[inputs]
+salted = false
+
+[[targets]]
+id         = "calibration-ref"
+label      = "Nominal 10B ExCPU calibration (10 ms at 1 ps/ExCPU)"
+source     = "IntersectMBO/plutus doc/cost-model-overview & models.R (1 ExCPU = 1 ps on ref machine)"
+year       = 2026
+status     = "derived"
+comparable = "different"
+note       = "Contextual time convention only (10 ms wall time per 10B ExCPU). Primary rank metric is Callgrind Ir; wall-time diagnostics report actual ms per tx."
+value      = 10.0
+
+[[targets]]
+id         = "leios-eb-vote-budget"
+label      = "Musashi Linear Leios EB voting window (4.0 s on 4 vCPU)"
+source     = "cost-model/limits.json, CIP-0164 & chain.musashi.sundae.fi/performance/events (2,000B steps/EB)"
+year       = 2026
+status     = "reported"
+comparable = "different"
+note       = "At 200 full-budget txs per 2,000B-step EB, >20 ms/tx single-core validation consumes >4.0 CPU-seconds (1 full core across L_vote); >80 ms/tx saturates all 4 cores."
+value      = 4.0
+
+[[targets]]
+id         = "dingo-replay-gap"
+label      = "SAIB Dingo (plutigo) vs Haskell geo-mean ratio (3.13x)"
+source     = "SAIB-Inc/cardano-plutus-vm-benchmark (2026-05-09, 89 scripts: plutigo 551.8 us vs plutus-core 176.1 us)"
+year       = 2026
+status     = "reported"
+comparable = "different"
+note       = "Historical cross-VM ratio showing why multi-node secondary diagnostics (Amaru & Dingo) matter when auditing Plutus V4 cost models for Leios."
+value      = 3.13

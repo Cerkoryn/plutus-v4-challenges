@@ -1,0 +1,55 @@
+# Why this challenge matters, shown on the public site.
+one_line = "Make Plutus V4's Haskell BuiltinValue and Batch 7 builtins run in fewer CPU instructions without weakening any invariant."
+
+stakes = """Cardano's proposed Plutus V4 / Dijkstra (PV12) cost model raises 14 of 15 parameters across four existing PV11 BuiltinValue operations: insertCoin CPU slope jumps +64%, scaleValue +38%, unValueData +34% (+1300% memory intercept), and unionValue +33%/+25%, alongside 19 new parameters for Batch 7 builtins (multiIndexArray, assetCount, policies, keepPolicies, dropPolicies). The slowdown came from maintaining a fifth cached field (negativesByPolicy) added in upstream PRs #7926 and #7954. Because Plutus cost models are refitted from Haskell budgeting-bench runs (1 ExCPU = 1 ps on the reference machine), making PlutusCore.Value and PlutusCore.Arrays genuinely faster creates the headroom needed for upstream recalibration and governance enactment of lower PV12/V4 costs."""
+
+why_this_instance = """Each CI run generates deterministic workloads from a post-build CB_SEED exercising all 12 Value and Batch 7 builtins across realistic multi-asset shapes (mint/burn with negative amounts, CIP-0168 lovelace-only operations, policy filtering, Data round-trips, scaling, unions, lookups, containment, and contiguous + GHC.Compact scattered-list multi-index array lookups), weighted toward the four regressed PV11 mutators and Batch 7 additions. Correctness checks output parity, all five internal Value bookkeeping invariants, CBOR/Flat round-trips, adversarial/boundary rejections, and GHC heap closure evaluation against the pinned upstream reference. Results measure Haskell instruction count and paired native wall time on this synthetic mix, not full CEK machine overhead or R cost-model refit ratios."""
+
+cautions = [
+  "The headline score is Callgrind CPU instruction count (Ir), not wall time or R-fitted ExCPU. A paired BCCB/CBBC wall-time guard rejects regressions below 0.92x.",
+  "Improvements in Callgrind Ir must still be validated with IntersectMBO/plutus budgeting-bench and models.R before upstream cost-model parameters can be lowered.",
+  "The workload mixes all 12 Value and Batch 7 builtins with fixed category weights; a submission could trade speed on rarely called paths unless the mix stays balanced.",
+  "Only PlutusCore.Value and PlutusCore.Arrays are editable; PlutusCore.Default.Builtins costing wrappers and ExMemoryUsage instances remain frozen.",
+  "HeapWalk verifies no extra unevaluated thunks remain after rnf, but does not independently benchmark memory residency (ExMem) beyond what allocation instructions and wall time reflect.",
+]
+
+sources = [
+  "IntersectMBO/plutus @ 3aa9fa516d6a741bd9cf4eb286120101e9780160: plutus-core/cost-model/data/builtinCostModelE.json (used by DefaultFunSemanticsVariantG / PlutusV4) vs. live mainnet PV11 protocol parameters",
+  "IntersectMBO/plutus @ 3aa9fa516d6a741bd9cf4eb286120101e9780160: plutus-core/plutus-core/src/PlutusCore/Value.hs and PlutusCore/Arrays.hs",
+  "IntersectMBO/plutus PRs #7926, #7954 (per-policy negative count cache) and #8052 (symmetric unionValue recalibration)",
+  "CIP-0153 (BuiltinValue), CIP-0156 (multiIndexArray), CIP-0168 (assetCount, policies, keepPolicies, dropPolicies)",
+]
+
+[[flow]]
+label  = "Compiled to UPLC"
+detail = "Cardano smart contracts compile to Untyped Plutus Core calling BuiltinValue and Array builtins for multi-asset accounting."
+
+[[flow]]
+label          = "Builtin evaluated in plutus-core"
+detail         = "The CEK machine dispatches to PlutusCore.Value and PlutusCore.Arrays in Haskell. This is the code this challenge makes faster."
+this_challenge = true
+
+[[flow]]
+label  = "Refitted by budgeting-bench"
+detail = "Upstream runs Criterion benchmarks and models.R (1 ExCPU = 1 ps) to produce builtinCostModelE.json (Variant E/G) for PV11/PV12 protocol releases."
+
+[[flow]]
+label  = "Enacted in on-chain cost models"
+detail = "Every Cardano node charges scripts according to the enacted cost-model parameters in Conway/Dijkstra blocks."
+
+[calls]
+value  = "Every Plutus script that constructs, merges, scales, filters, or decodes multi-asset Values on Cardano"
+basis  = "DEX swaps, lending protocols, minting policies, and treasury validators invoke insertCoin, unionValue, unValueData, scaleValue, and Batch 7 policy/array builtins multiple times per transaction; exact mainnet call counts for PV11/PV12 builtins are not yet tabulated."
+source = "CIP-0153, CIP-0156, CIP-0168, and IntersectMBO/plutus builtinCostModelE.json"
+
+[[value_levers]]
+statement   = "Reversing the PR #7926/#7954 bookkeeping regression in PlutusCore.Value can support lower refitted CPU slopes for insertCoin (+64%), scaleValue (+38%), unValueData (+34%), and unionValue (+33%/+25%) after upstream budgeting-bench, models.R refitting, and governance enactment."
+quantity    = "Potential -25% to -39% CPU slope after refit"
+source      = "Live mainnet PV11 protocol parameters vs. IntersectMBO/plutus builtinCostModelE.json"
+is_estimate = true
+
+[[value_levers]]
+statement   = "Eliminating redundant intermediate allocations in unValueData, unionValue, and scaleValue reduces Haskell runtime allocation overhead; ExMem cost-model changes require separate upstream ExMemoryUsage and budgeting review."
+quantity    = "Lower heap allocation; ExMem requires upstream review"
+source      = "IntersectMBO/plutus builtinCostModelE.json and direct inspection of PlutusCore/Value.hs @ 3aa9fa5"
+is_estimate = true
